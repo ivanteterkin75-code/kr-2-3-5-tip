@@ -1,0 +1,31 @@
+import express from 'express';
+import { ApiError, errorHandler } from './errors.js';
+import { createRouter } from './routes.js';
+import { createStore } from './store.js';
+
+export function createApp({ store = createStore() } = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.disable('etag');
+  app.set('case sensitive routing', true);
+  app.use(express.json());
+
+  app.use((req, res, next) => {
+    res.set({
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+      'Access-Control-Allow-Headers': 'Accept, Content-Type',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    if (req.method === 'OPTIONS') {
+      return res.status(204).end();
+    }
+    next();
+  });
+
+  app.use('/api', createRouter(store));
+  app.use((req, res, next) => next(new ApiError(404, 'ROUTE_NOT_FOUND', 'Маршрут не найден.')));
+  app.use(errorHandler);
+  return app;
+}
